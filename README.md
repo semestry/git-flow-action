@@ -41,7 +41,7 @@ jobs:
 
 ### Pin the action to a commit SHA (recommended)
 
-The examples in this README use the major-version tag `@v1` for readability. That tag moves with every release (see [Releasing](#releasing)),
+The examples in this README use the major-version tag `@v2` for readability. That tag moves with every release (see [Releasing](#releasing)),
 so a workflow that uses it runs whatever code the tag points to at that moment, without review.
 Pinning to the full commit SHA of a release makes sure the workflow only runs code you have checked,
 and protects you if the tag is ever moved by mistake or by an attacker.
