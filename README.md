@@ -36,31 +36,24 @@ jobs:
     name: Check base branch and branch name
     runs-on: ubuntu-latest
     steps:
-      - uses: semestry/git-flow-action@v2
+      - uses: semestry/git-flow-action@b9edae3d1672982cca2b600b7eff0e09cebb00e8 # v2.0.0
 ```
 
-### Pin the action to a commit SHA (recommended)
+### Reference a release by its commit SHA
 
-The examples in this README use the major-version tag `@v2` for readability. That tag moves with every release (see [Releasing](#releasing)),
-so a workflow that uses it runs whatever code the tag points to at that moment, without review.
-Pinning to the full commit SHA of a release makes sure the workflow only runs code you have checked,
-and protects you if the tag is ever moved by mistake or by an attacker.
-[GitHub recommends this](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions) for every third-party action.
-
-Use the 40-character commit SHA and put the version in a comment:
-
-```yaml
-      - uses: semestry/git-flow-action@4e1b78992fe5ead713154c66c677484e929d06c1 # v1.4.0
-```
+From v2 on there is no floating major-version tag (`@v2`): reference a release by the full commit SHA of its tag,
+with the version in a comment, as in the workflow above. The workflow then only runs code you have checked, and nothing
+changes until you update it. [GitHub recommends this](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions)
+for every third-party action. `@v2.0.0` also works, but a tag can be moved, by mistake or by an attacker; a SHA can't.
 
 To look up the commit of a release:
 
 ```shell
-git ls-remote --tags https://github.com/semestry/git-flow-action 'v1.4.0^{}'
+git ls-remote --tags https://github.com/semestry/git-flow-action 'v2.0.0^{}'
 ```
 
-With a pinned SHA you no longer get new releases automatically. Let Dependabot propose the updates:
-it recognises the version comment and updates both the SHA and the comment.
+To get new releases, let Dependabot propose the updates.
+It recognises the version comment and updates both the SHA and the comment.
 
 `.github/dependabot.yml`:
 ```yaml
@@ -72,12 +65,82 @@ updates:
       interval: weekly
 ```
 
+## Migrating from v1 to v2
+
+v2 changes how the action reports a problem: instead of **commenting** on the pull request, it **fails the check**.
+A comment can't stop a pull request from being merged; a failed required check can.
+
+| | v1 | v2 |
+|---|---|---|
+| Pull request breaks a branch rule | Comment on the pull request | The check fails, with the reason as an error annotation |
+| Head branch has no known prefix | Comment on the pull request | The check passes, with a warning annotation |
+| When it reports | When the pull request is opened or its base branch changes | On every run |
+| Token and permissions | `GITHUB_TOKEN` with `pull-requests: write` | None |
+| Recommended event | `pull_request_target` | `pull_request` |
+
+The branch rules and the configuration options are the same.
+
+### 1. Update the workflow
+
+```diff
+ on:
+-  pull_request_target:
+-    types: [opened, edited]
++  pull_request:
++    # 'edited' re-runs the check when the base branch of the pull request changes.
++    types: [opened, edited, reopened, synchronize]
++
++permissions: {}
+
+ jobs:
+
+   check-branches:
+     name: Check base branch and branch name
+     runs-on: ubuntu-latest
+-    permissions:
+-      pull-requests: write
+     steps:
+-      - uses: semestry/git-flow-action@v1
+-        env:
+-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++      - uses: semestry/git-flow-action@b9edae3d1672982cca2b600b7eff0e09cebb00e8 # v2.0.0
+```
+
+- **`pull_request` instead of `pull_request_target`.** The action no longer writes to the pull request, so it doesn't need
+  the write access `pull_request_target` gives, and that event is risky to use. v2 still runs under `pull_request_target`,
+  but there is no reason to.
+- **`reopened` and `synchronize`.** A required check has to report on every new commit, otherwise a pull request
+  waits for it forever or merges with the result of an older commit.
+- **No token and no permissions.** A `GITHUB_TOKEN` that is still passed is ignored.
+- **A commit SHA instead of `@v1`.** There is no `@v2` tag; see [Reference a release by its commit SHA](#reference-a-release-by-its-commit-sha).
+  If Dependabot opens a pull request that only bumps the action to v2, update the rest of the workflow as above before merging it.
+
+Keep `with:` options as they are.
+
+### 2. Make the check required
+
+Without this step v2 still reports failures, but nothing stops a pull request from being merged.
+In the repository's branch protection rule or ruleset for your main and development branches, add **Check base branch and branch name**
+(the job's `name`) as a required status check. The check has to have run once before GitHub offers it in the list.
+
+### 3. Check it
+
+Open a pull request from a `feature/...` branch to your main branch: the check fails with
+`Pull requests for feature branches should target a development branch, a version-test branch or another feature branch.`
+and the pull request can't be merged. Point it to a development branch and the check passes.
+
+Comments posted by v1 stay on existing pull requests; v2 doesn't remove them.
+
+### Staying on v1
+
+The `v1` tag still points to the latest v1 release (v1.5.1), so `@v1` workflows keep working without changes. v1 gets no new features.
+
 ## Configuration options
 
 You can override configuration options in the workflow file. For example:
 
 ```yaml
-      - uses: semestry/git-flow-action@v2
+      - uses: semestry/git-flow-action@b9edae3d1672982cca2b600b7eff0e09cebb00e8 # v2.0.0
         with:
           feature_branch_prefix: 'feat/'
 ```
@@ -109,22 +172,23 @@ check out the branch, run the commands above, and push the updated `dist/`.
 ## Releasing
 
 Releases are cut from `master` with [release-it](https://github.com/release-it/release-it), followed by two manual steps:
-creating the GitHub release and moving the floating major-version tag (`v1`, `v2`, …).
+creating the GitHub release and updating the commit SHA in this README.
 
 ### Versions and tags
 
-Every release gets an immutable, annotated tag `vX.Y.Z` (for example `v1.4.0`).
+Every release gets an immutable, annotated tag `vX.Y.Z` (for example `v2.0.0`). Workflows reference a release by the
+commit SHA of that tag. There is no floating major-version tag from v2 on: don't create `v2`, `v3` and so on.
 
-Workflows normally reference the action by its **major-version tag**, such as `semestry/git-flow-action@v1`.
-That tag is not tied to one commit: it always points to the latest `vX.Y.Z` release with the same major version.
-After each release it has to be moved ("repointed") by hand, otherwise users of `@v1` don't get the new release.
+The `v1` tag is the exception. It is a floating tag that v1 workflows use, and it points to the latest v1 release.
+It only moves when a v1 fix is released; see [Fixing v1](#fixing-v1).
 
 Pick the version bump according to [Semantic Versioning](https://semver.org/):
 
-- **Patch** (`1.4.0` → `1.4.1`): bug fixes and dependency updates that don't change behaviour.
-- **Minor** (`1.4.0` → `1.5.0`): new options or features that are backwards compatible.
-- **Major** (`1.4.0` → `2.0.0`): anything that can break an existing workflow, such as removed or renamed inputs,
+- **Patch** (`2.0.0` → `2.0.1`): bug fixes and dependency updates that don't change behaviour.
+- **Minor** (`2.0.0` → `2.1.0`): new options or features that are backwards compatible.
+- **Major** (`2.0.0` → `3.0.0`): anything that can break an existing workflow, such as removed or renamed inputs,
   changed defaults, a new required permission or a newer Node runtime in `action.yml`.
+  Add a migration section to this README, like [Migrating from v1 to v2](#migrating-from-v1-to-v2).
 
 release-it is configured (`tagMatch` in `package.json`) to only look at `vX.Y.Z` tags, so the floating `v1` tag
 doesn't confuse it when it determines the latest version.
@@ -167,7 +231,7 @@ To skip the prompt, pass the increment or the exact version, and use `--dry-run`
 ```shell
 npm run release -- minor --dry-run
 npm run release -- minor
-npm run release -- 2.0.0
+npm run release -- 2.1.0
 ```
 
 ### 3. Create the GitHub release
@@ -178,54 +242,33 @@ gh release create vX.Y.Z --verify-tag --generate-notes --title vX.Y.Z
 
 Review the generated notes on GitHub and edit them if needed. For a major release, describe what breaks and how to migrate.
 
-### 4. Repoint the major-version tag
+### 4. Update the commit SHA in this README
 
-Move the major-version tag to the release you just made. For `v1.5.0`:
+Look up the commit of the new release and replace the SHA and the version comment in the examples, in a pull request:
 
 ```shell
-git tag -fa v1 -m "Update v1 tag to v1.5.0" v1.5.0^{commit}
-git push origin v1 --force
+git ls-remote --tags origin 'vX.Y.Z^{}'
 ```
 
-- `-f` replaces the existing local tag and `--force` replaces it on GitHub. Only ever force-push a **major-version tag**;
+### Fixing v1
+
+To ship a fix for `v1`, create a `release/v1` branch from `v1.5.1` (or the latest `v1.x.y` tag), merge the fix into it,
+and run `npm run release -- patch` on that branch. When you create the GitHub release, add `--latest=false` so the latest
+v2 release stays marked as the latest. Then move the `v1` tag to the new release, for example `v1.5.2`:
+
+```shell
+git tag -fa v1 -m "Update v1 tag to v1.5.2" v1.5.2^{commit}
+git push origin v1 --force
+git ls-remote --tags origin v1 v1.5.2   # the two ^{} lines must be identical
+```
+
+- `-f` replaces the existing local tag and `--force` replaces it on GitHub. Only ever force-push `v1`;
   never move a `vX.Y.Z` tag after it has been pushed.
-- `v1.5.0^{commit}` makes the new tag point to the release commit itself rather than to the `v1.5.0` tag object.
+- `v1.5.2^{commit}` makes the new tag point to the release commit itself rather than to the `v1.5.2` tag object.
+- Other clones still have the old `v1` and won't update it with a plain `git fetch`. Run `git fetch --tags --force` there.
 
-Verify that both tags now resolve to the same commit:
+### When a release is broken
 
-```shell
-git ls-remote --tags origin v1 v1.5.0
-```
-
-Each tag appears twice; the `^{}` lines (the commit the tag points to) must be identical.
-
-Other clones still have the old `v1` and won't update it with a plain `git fetch`. Run `git fetch --tags --force` there.
-
-#### First release of a new major version
-
-For `v2.0.0` there is no `v2` tag yet, so create it without forcing:
-
-```shell
-git tag -a v2 -m "Update v2 tag to v2.0.0" v2.0.0^{commit}
-git push origin v2
-```
-
-Leave `v1` where it is, so existing `@v1` workflows keep working.
-Update the `@v1` references in `README.md` to `@v2`.
-
-#### Fixing an older major version
-
-To ship a fix for `v1` after `v2` exists, create a `release/v1` branch from the latest `v1.x.y` tag, merge the fix into it,
-and run `npm run release` on that branch. Then repoint `v1` as above, and **not** `v2`.
-When you create the GitHub release, add `--latest=false` so the `v2` release stays marked as the latest.
-
-### Rolling back a release
-
-If a release turns out to be broken, point the major-version tag back to the previous good release:
-
-```shell
-git tag -fa v1 -m "Update v1 tag to v1.4.0" v1.4.0^{commit}
-git push origin v1 --force
-```
-
-Then fix the problem and release a new patch version. Don't delete or reuse the broken `vX.Y.Z` tag.
+Workflows that reference a commit SHA don't pick up a release on their own, so a broken release only reaches the
+workflows that were updated to it. Release a fixed patch version, and mark the broken release on GitHub by editing its notes.
+Don't delete or reuse the broken `vX.Y.Z` tag: workflows refer to its commit.
