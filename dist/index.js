@@ -37608,16 +37608,41 @@ function getOctokit(token, options, ...additionalPlugins) {
 
 
 
-const octokit = index_getOctokit();
+let config;
+let octokit;
 
 async function run() {
     if (isTriggeredByPullRequestEvent()) {
         try {
+            config = readConfig();
+            octokit = index_getOctokit();
             await checkTargetBranch();
         } catch (err) {
             console.error(err);
-            setFailed("An unexpected error occurred.");
+            setFailed(err instanceof Error ? err.message : String(err));
         }
+    }
+}
+
+function readConfig() {
+    return {
+        featureBranchPrefix: getInput("feature_branch_prefix", { required: true }),
+        hotfixBranchPrefix: getInput("hotfix_branch_prefix", { required: true }),
+        fixBranchPrefix: getInput("fix_branch_prefix", { required: true }),
+        stagingBranchPrefix: getInput("staging_branch_prefix", { required: true }),
+        mainBranchPattern: readPattern("main_branch_pattern"),
+        developmentBranchPattern: readPattern("development_branch_pattern"),
+        semestryStagingBranchPattern: readPattern("semestry_staging_branch_pattern"),
+        semestryTestingBranchPattern: readPattern("semestry_testing_branch_pattern"),
+    };
+}
+
+function readPattern(name) {
+    const pattern = getInput(name, { required: true });
+    try {
+        return new RegExp(pattern);
+    } catch (err) {
+        throw new Error(`Input '${name}' is not a valid regular expression: ${err.message}`);
     }
 }
 
@@ -37675,7 +37700,9 @@ async function checkTargetBranch() {
             await postCommentIfBaseChanged(msg);
         }
     } else {
-        let msg = `⚠ The head branch name doesn't have the \`${getFeatureBranchPrefix()}\` or \`${getHotfixBranchPrefix()}\` prefix.`;
+        const prefixes = [config.featureBranchPrefix, config.hotfixBranchPrefix, config.fixBranchPrefix, config.stagingBranchPrefix]
+            .map(prefix => `\`${prefix}\``);
+        let msg = `⚠ The head branch name doesn't have one of the ${prefixes.slice(0, -1).join(", ")} or ${prefixes.at(-1)} prefixes.`;
         console.log(msg);
         await postCommentIfBaseChanged(msg);
     }
@@ -37689,56 +37716,36 @@ function getHeadBranch() {
     return github_context.payload.pull_request.head.ref;
 }
 
-function getFeatureBranchPrefix() {
-    return getInput("feature_branch_prefix", { required: true });
-}
-
-function getHotfixBranchPrefix() {
-    return getInput("hotfix_branch_prefix", { required: true });
-}
-
-function getFixBranchPrefix() {
-    return getInput("fix_branch_prefix", { required: true });
-}
-
-function getStagingBranchPrefix() {
-    return getInput("staging_branch_prefix", { required: true });
-}
-
 function isFeatureBranch(branch) {
-    return branch.startsWith(getFeatureBranchPrefix());
+    return branch.startsWith(config.featureBranchPrefix);
 }
 
 function isHotfixBranch(branch) {
-    return branch.startsWith(getHotfixBranchPrefix());
+    return branch.startsWith(config.hotfixBranchPrefix);
 }
 
 function isFixBranch(branch) {
-    return branch.startsWith(getFixBranchPrefix());
+    return branch.startsWith(config.fixBranchPrefix);
 }
 
 function isStagingBranch(branch) {
-    return branch.startsWith(getStagingBranchPrefix());
+    return branch.startsWith(config.stagingBranchPrefix);
 }
 
 function isMainBranch(branch) {
-    const pattern = getInput("main_branch_pattern", { required: true });
-    return new RegExp(pattern).test(branch);
+    return config.mainBranchPattern.test(branch);
 }
 
 function isDevelopmentBranch(branch) {
-    const pattern = getInput("development_branch_pattern", { required: true });
-    return new RegExp(pattern).test(branch);
+    return config.developmentBranchPattern.test(branch);
 }
 
 function isSemestryStagingBranch(branch) {
-    const pattern = getInput("semestry_staging_branch_pattern", { required: true });
-    return new RegExp(pattern).test(branch);
+    return config.semestryStagingBranchPattern.test(branch);
 }
 
 function isSemestryTestingBranch(branch) {
-    const pattern = getInput("semestry_testing_branch_pattern", { required: true });
-    return new RegExp(pattern).test(branch);
+    return config.semestryTestingBranchPattern.test(branch);
 }
 
 function index_getOctokit() {
@@ -37746,7 +37753,7 @@ function index_getOctokit() {
     if (token) {
         return getOctokit(token);
     } else {
-        throw "The GITHUB_TOKEN environment variable must be set.";
+        throw new Error("The GITHUB_TOKEN environment variable must be set.");
     }
 }
 
