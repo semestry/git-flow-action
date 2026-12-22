@@ -10,9 +10,6 @@ It's feature are:
 - **Comment when a hotfix pull request doesn't target a development branch or main branch**<br>
   Because pull requests for hotfix branches should never target other branches than these.
 
-- **Convert pull requests for cascading feature branches to draft automatically**<br>
-  This prevents them from being merged accidentally into the base feature branch.
-
 ## Usage
 
 Create a personal access token with the `repo` permission and store it in a repository or organization level secret called `GIT_FLOW_ACTION_PAT`.
