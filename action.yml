@@ -1,5 +1,5 @@
 name: 'Git Flow Action'
-description: 'GithHub Action for checking the base branch of a pull request.'
+description: 'GitHub Action for checking the base branch of a pull request.'
 inputs:
   main_branch_pattern:
     description: 'Main branch pattern'
