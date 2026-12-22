@@ -1,14 +1,17 @@
 # Git Flow Action
 The Git Flow Action is a GitHub Action that assists with the Git Flow branching model.
-It's feature are:
+It checks the head and base branch of a pull request, and comments on the pull request when they don't match these rules:
 
-- **Comment when a pull request has a head branch name that doesn't have the feature branch or hotfix branch prefix**
+| Head branch    | Allowed base branches                                                                     |
+|----------------|-------------------------------------------------------------------------------------------|
+| `feature/...`  | A development branch, a Semestry testing branch (`X.Y-test`) or another `feature/` branch |
+| `hotfix/...`   | A development branch or a main branch                                                     |
+| `fix/...`      | A Semestry testing branch (`X.Y-test`)                                                    |
+| `staging/...`  | A Semestry staging branch (`X.Y-staging`)                                                 |
 
-- **Comment when a feature pull request doesn't target a development branch or another feature branch**<br>
-  Because pull requests for feature branches should never target a main branch.
-  
-- **Comment when a hotfix pull request doesn't target a development branch or main branch**<br>
-  Because pull requests for hotfix branches should never target other branches than these.
+It also comments when the head branch has none of these prefixes.
+
+The action comments only when a pull request is opened or its base branch is changed.
 
 ## Usage
 
@@ -74,7 +77,7 @@ updates:
 
 ## Configuration options
 
-You can override configuration options using in the workflow file. For example:
+You can override configuration options in the workflow file. For example:
 
 ```yaml
       - uses: semestry/git-flow-action@v1
@@ -84,16 +87,16 @@ You can override configuration options using in the workflow file. For example:
           feature_branch_prefix: 'feat/'
 ```
 
-| Option                            | Description                                                                               |
-|-----------------------------------|-------------------------------------------------------------------------------------------|
-| `main_branch_pattern`             | Regex for matching main branches. Default: `^(main&#124;master)$`                         |
-| `development_branch_pattern`      | Regex for matching development branches. Default: `^(dev&#124;develop&#124;development)$` |
-| `semestry_staging_branch_pattern` | Regex for matching development branches. Default: `^(X.Y-staging&#124;X.Y.Z-staging)$`    |
-| `semestry_testing_branch_pattern` | Regex for matching development branches. Default: `^(X.Y-test&#124;X.Y.Z-test)$`          |
-| `feature_branch_prefix`           | Feature branch prefix. Default: `feature/`                                                |
-| `hotfix_branch_prefix`            | Hotfix branch prefix. Default: `hotfix/`                                                  |
-| `fix_branch_prefix`               | Fix branch prefix. Default `fix/`                                                         |
-| `staging_branch_prefix`           | Staging branch prefix. Default `staging/`                                                 |
+| Option                            | Description                                                                                                         |
+|-----------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| `main_branch_pattern`             | Regex for matching main branches. Default: `^(main&#124;master)$`                                                   |
+| `development_branch_pattern`      | Regex for matching development branches. Default: `^(dev&#124;develop&#124;development)$`                           |
+| `semestry_staging_branch_pattern` | Regex for matching Semestry staging branches. Default: `^([0-9]+(\.[0-9]+)+-staging&#124;development-staging)$`     |
+| `semestry_testing_branch_pattern` | Regex for matching Semestry testing branches. Default: `^([0-9]+(\.[0-9]+)+-test&#124;development-test)$`           |
+| `feature_branch_prefix`           | Feature branch prefix. Default: `feature/`                                                                          |
+| `hotfix_branch_prefix`            | Hotfix branch prefix. Default: `hotfix/`                                                                            |
+| `fix_branch_prefix`               | Fix branch prefix. Default: `fix/`                                                                                  |
+| `staging_branch_prefix`           | Staging branch prefix. Default: `staging/`                                                                          |
 
 ## Development
 
