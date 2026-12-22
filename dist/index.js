@@ -32422,7 +32422,7 @@ function error(message, properties = {}) {
  * @param properties optional properties to add to the annotation.
  */
 function warning(message, properties = {}) {
-    core_issueCommand('warning', core_toCommandProperties(properties), message instanceof Error ? message.toString() : message);
+    issueCommand('warning', toCommandProperties(properties), message instanceof Error ? message.toString() : message);
 }
 /**
  * Adds a notice issue
@@ -37551,6 +37551,7 @@ paginateRest.VERSION = plugin_paginate_rest_dist_bundle_VERSION;
 
 
 ;// ./node_modules/@actions/github/lib/utils.js
+/* unused harmony import specifier */ var Utils;
 
 
 // octokit + plugins
@@ -37577,12 +37578,12 @@ const GitHub = Octokit.plugin(restEndpointMethods, paginateRest).defaults(defaul
 function getOctokitOptions(token, options) {
     const opts = Object.assign({}, options || {}); // Shallow clone - don't mutate the object provided by the caller
     // Auth
-    const auth = getAuthString(token, opts);
+    const auth = Utils.getAuthString(token, opts);
     if (auth) {
         opts.auth = auth;
     }
     // Orchestration ID
-    const userAgent = getUserAgentWithOrchestrationId(opts.userAgent);
+    const userAgent = Utils.getUserAgentWithOrchestrationId(opts.userAgent);
     if (userAgent) {
         opts.userAgent = userAgent;
     }
@@ -37590,6 +37591,8 @@ function getOctokitOptions(token, options) {
 }
 //# sourceMappingURL=utils.js.map
 ;// ./node_modules/@actions/github/lib/github.js
+/* unused harmony import specifier */ var github_GitHub;
+/* unused harmony import specifier */ var github_getOctokitOptions;
 
 
 const github_context = new Context();
@@ -37600,8 +37603,8 @@ const github_context = new Context();
  * @param     options  other options to set
  */
 function getOctokit(token, options, ...additionalPlugins) {
-    const GitHubWithPlugins = GitHub.plugin(...additionalPlugins);
-    return new GitHubWithPlugins(getOctokitOptions(token, options));
+    const GitHubWithPlugins = github_GitHub.plugin(...additionalPlugins);
+    return new GitHubWithPlugins(github_getOctokitOptions(token, options));
 }
 //# sourceMappingURL=github.js.map
 ;// ./index.js
@@ -37609,14 +37612,12 @@ function getOctokit(token, options, ...additionalPlugins) {
 
 
 let config;
-let octokit;
 
-async function run() {
+function run() {
     if (isTriggeredByPullRequestEvent()) {
         try {
             config = readConfig();
-            octokit = index_getOctokit();
-            await checkTargetBranch();
+            checkTargetBranch();
         } catch (err) {
             console.error(err);
             setFailed(err instanceof Error ? err.message : String(err));
@@ -37657,7 +37658,7 @@ function isTriggeredByPullRequestEvent() {
     return false;
 }
 
-async function checkTargetBranch() {
+function checkTargetBranch() {
     const base = getBaseBranch();
     const head = getHeadBranch();
 
@@ -37669,9 +37670,7 @@ async function checkTargetBranch() {
         } else if (isFeatureBranch(base)) {
             console.log("Head branch is a feature branch and targets another feature branch.");
         } else {
-            let msg = "⛔ Pull requests for feature branches should target a development branch or another feature branch.";
-            console.log(msg);
-            await postCommentIfBaseChanged(msg);
+            setFailed("Pull requests for feature branches should target a development branch, a version-test branch or another feature branch.");
         }
     } else if (isHotfixBranch(head)) {
         if (isDevelopmentBranch(base)) {
@@ -37679,32 +37678,24 @@ async function checkTargetBranch() {
         } else if (isMainBranch(base)) {
             console.log("Head branch is a hotfix branch and targets a main branch.");
         } else {
-            let msg = "⛔ Pull requests for hotfix branches should target a development branch or a main branch.";
-            console.log(msg);
-            await postCommentIfBaseChanged(msg);
+            setFailed("Pull requests for hotfix branches should target a development branch or a main branch.");
         }
     } else if (isFixBranch(head)) {
         if (isSemestryTestingBranch(base)) {
             console.log("Head branch is a fix branch and targets a Semestry version-test branch.");
         } else {
-            let msg = "⛔ Pull requests for fix branches should target a version-test branch.";
-            console.log(msg);
-            await postCommentIfBaseChanged(msg);
+            setFailed("Pull requests for fix branches should target a version-test branch.");
         }
     } else if (isStagingBranch(head)) {
         if (isSemestryStagingBranch(base)) {
             console.log("Head branch is a staging branch and targets a Semestry version-staging branch.");
         } else {
-            let msg = "⛔ Pull requests for staging branches should target a version-staging branch.";
-            console.log(msg);
-            await postCommentIfBaseChanged(msg);
+            setFailed("Pull requests for staging branches should target a version-staging branch.");
         }
     } else {
         const prefixes = [config.featureBranchPrefix, config.hotfixBranchPrefix, config.fixBranchPrefix, config.stagingBranchPrefix]
             .map(prefix => `\`${prefix}\``);
-        let msg = `⚠ The head branch name doesn't have one of the ${prefixes.slice(0, -1).join(", ")} or ${prefixes.at(-1)} prefixes.`;
-        console.log(msg);
-        await postCommentIfBaseChanged(msg);
+        warning(`The head branch name doesn't have one of the ${prefixes.slice(0, -1).join(", ")} or ${prefixes.at(-1)} prefixes.`);
     }
 }
 
@@ -37746,38 +37737,6 @@ function isSemestryStagingBranch(branch) {
 
 function isSemestryTestingBranch(branch) {
     return config.semestryTestingBranchPattern.test(branch);
-}
-
-function index_getOctokit() {
-    let token = process.env.GITHUB_TOKEN;
-    if (token) {
-        return getOctokit(token);
-    } else {
-        throw new Error("The GITHUB_TOKEN environment variable must be set.");
-    }
-}
-
-async function postComment(comment) {
-    let pr = github_context.payload.pull_request;
-
-    let owner = pr.base.repo.owner.login;
-    let repo = pr.base.repo.name;
-    let prNumber = pr.number;
-
-    await octokit.rest.issues.createComment({
-        owner: owner,
-        repo: repo,
-        issue_number: prNumber,
-        body: comment
-    });
-}
-
-async function postCommentIfBaseChanged(comment) {
-    let payload = github_context.payload;
-
-    if (payload.action === "opened" || (payload.changes != null && payload.changes.hasOwnProperty('base'))) {
-        await postComment(comment);
-    }
 }
 
 run();

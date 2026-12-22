@@ -1,6 +1,6 @@
 # Git Flow Action
 The Git Flow Action is a GitHub Action that assists with the Git Flow branching model.
-It checks the head and base branch of a pull request, and comments on the pull request when they don't match these rules:
+It checks the head and base branch of a pull request, and fails the check when they don't match these rules:
 
 | Head branch    | Allowed base branches                                                                     |
 |----------------|-------------------------------------------------------------------------------------------|
@@ -9,42 +9,39 @@ It checks the head and base branch of a pull request, and comments on the pull r
 | `fix/...`      | A Semestry testing branch (`X.Y-test`)                                                    |
 | `staging/...`  | A Semestry staging branch (`X.Y-staging`)                                                 |
 
-It also comments when the head branch has none of these prefixes.
+When the head branch has none of these prefixes, the check passes with a warning. Branches created by bots,
+such as `dependabot/...`, are therefore not blocked.
 
-The action comments only when a pull request is opened or its base branch is changed.
+Make the check a required status check in your branch protection rules or ruleset to block merging pull requests that
+break the rules. The reason for a failure is shown as an annotation on the check.
 
 ## Usage
 
-The action posts its comments with the workflow's built-in `GITHUB_TOKEN`, so no personal access token is needed.
-Grant the job only the `pull-requests: write` permission, as in the workflow below.
-Create the following workflow file in your repository.
+Create the following workflow file in your repository. The action needs no token and no permissions.
 
 `.github/workflows/check-pr.yml`:
 ```yaml
 name: Check PR
 
 on:
-  # WARNING: Make sure to never check out, build or run untrusted code with the 'pull_request_target' event.
-  # See: https://docs.github.com/en/actions/learn-github-actions/events-that-trigger-workflows#pull_request_target
-  pull_request_target:
-    types: [opened, edited]
+  pull_request:
+    # 'edited' re-runs the check when the base branch of the pull request changes.
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
 
 jobs:
 
   check-branches:
     name: Check base branch and branch name
     runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
     steps:
-      - uses: semestry/git-flow-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: semestry/git-flow-action@v2
 ```
 
 ### Pin the action to a commit SHA (recommended)
 
-The examples in this README use the major-version tag `@v1` for readability. That tag moves with every release (see [Releasing](#releasing)),
+The examples in this README use the major-version tag `@v2` for readability. That tag moves with every release (see [Releasing](#releasing)),
 so a workflow that uses it runs whatever code the tag points to at that moment, without review.
 Pinning to the full commit SHA of a release makes sure the workflow only runs code you have checked,
 and protects you if the tag is ever moved by mistake or by an attacker.
@@ -80,9 +77,7 @@ updates:
 You can override configuration options in the workflow file. For example:
 
 ```yaml
-      - uses: semestry/git-flow-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: semestry/git-flow-action@v2
         with:
           feature_branch_prefix: 'feat/'
 ```
