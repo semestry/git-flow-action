@@ -36,13 +36,6 @@ async function checkTargetBranch() {
             console.log("Head branch is a feature branch and targets a Semestry version-test branch.");
         } else if (isFeatureBranch(base)) {
             console.log("Head branch is a feature branch and targets another feature branch.");
-            if (!isPullRequestDraft()) {
-                await convertPullRequestToDraft();
-
-                let msg = "This pull request was converted to a draft, because it targets another feature branch. After that branch has been merged, the base of this pull request will be updated automatically and you may mark it ready for review again.";
-                console.log(msg);
-                await postComment(msg);
-            }
         } else {
             let msg = "⛔ Pull requests for feature branches should target a development branch or another feature branch.";
             console.log(msg);
@@ -141,10 +134,6 @@ function isSemestryTestingBranch(branch) {
     return new RegExp(pattern).test(branch);
 }
 
-function isPullRequestDraft() {
-    return github.context.payload.pull_request.draft;
-}
-
 function getOctokit() {
     let token = process.env.GITHUB_TOKEN;
     if (token) {
@@ -152,20 +141,6 @@ function getOctokit() {
     } else {
         throw "The GITHUB_TOKEN environment variable must be set.";
     }
-}
-
-async function convertPullRequestToDraft() {
-    let pullRequestId = github.context.payload.pull_request.node_id;
-
-    await octokit.graphql(`
-        mutation {
-            convertPullRequestToDraft(input: {pullRequestId: "${pullRequestId}"}) {
-                pullRequest {
-                    id
-                }
-            }
-        }
-    `);
 }
 
 async function postComment(comment) {
