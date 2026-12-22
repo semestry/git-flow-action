@@ -39,6 +39,39 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+### Pin the action to a commit SHA (recommended)
+
+The examples in this README use the major-version tag `@v1` for readability. That tag moves with every release (see [Releasing](#releasing)),
+so a workflow that uses it runs whatever code the tag points to at that moment, without review.
+Pinning to the full commit SHA of a release makes sure the workflow only runs code you have checked,
+and protects you if the tag is ever moved by mistake or by an attacker.
+[GitHub recommends this](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions) for every third-party action.
+
+Use the 40-character commit SHA and put the version in a comment:
+
+```yaml
+      - uses: semestry/git-flow-action@4e1b78992fe5ead713154c66c677484e929d06c1 # v1.4.0
+```
+
+To look up the commit of a release:
+
+```shell
+git ls-remote --tags https://github.com/semestry/git-flow-action 'v1.4.0^{}'
+```
+
+With a pinned SHA you no longer get new releases automatically. Let Dependabot propose the updates:
+it recognises the version comment and updates both the SHA and the comment.
+
+`.github/dependabot.yml`:
+```yaml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
 ## Configuration options
 
 You can override configuration options using in the workflow file. For example:
