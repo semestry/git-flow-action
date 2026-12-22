@@ -7,6 +7,9 @@
   "repository": "https://github.com/semestry/git-flow-action",
   "author": "Erik van Paassen <erik@eveoh.nl>",
   "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "@actions/core": "^3.0.1",
     "@actions/github": "^9.1.1"
