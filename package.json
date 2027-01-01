@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@vercel/ncc": "^0.45.1",
-    "release-it": "^21.2.0"
+    "release-it": "^21.3.0"
   },
   "scripts": {
     "build": "ncc build index.js -o dist --license licenses.txt",
